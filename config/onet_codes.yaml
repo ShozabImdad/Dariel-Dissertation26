@@ -1,0 +1,106 @@
+# O*NET Occupation Codes for Analysis
+# Source: O*NET v29.1 (1,016 total occupations)
+# Last Updated: 2026-02-25
+#
+# This file defines which occupations to analyze.
+# tier_1: High volume (>500K jobs) — primary analysis
+# tier_2: Moderate volume (100K–500K jobs) — secondary analysis
+# tier_3: Lower volume (<100K) — supplementary / interesting cases
+
+# Priority occupations for dissertation (matching METHODOLOGY.md + divergence_full.py)
+priority:
+  - code: "15-1252.00"
+    title: "Software Developers"
+    tier: 1
+    reason: "Tech/AI transformation case study"
+
+  - code: "29-1141.00"
+    title: "Registered Nurses"
+    tier: 1
+    reason: "Healthcare skill evolution"
+
+  - code: "41-2031.00"
+    title: "Retail Salespersons"
+    tier: 1
+    reason: "High divergence in preliminary results (0.206 combined)"
+
+  - code: "43-4051.00"
+    title: "Customer Service Representatives"
+    tier: 1
+    reason: "AI automation impact"
+
+  - code: "53-7065.00"
+    title: "Stockers and Order Fillers"
+    tier: 1
+    reason: "Automation/logistics transformation"
+
+  - code: "41-1011.00"
+    title: "First-Line Supervisors of Retail Sales Workers"
+    tier: 1
+    reason: "Retail sector change"
+
+  - code: "35-1012.00"
+    title: "First-Line Supervisors of Food Preparation Workers"
+    tier: 1
+    reason: "Service sector change"
+
+  - code: "11-1021.00"
+    title: "General and Operations Managers"
+    tier: 1
+    reason: "Management transformation"
+
+  - code: "53-3032.00"
+    title: "Heavy and Tractor-Trailer Truck Drivers"
+    tier: 1
+    reason: "Highest embedding divergence in existing analysis (0.1356)"
+
+  - code: "31-1120.00"
+    title: "Home Health and Personal Care Aides"
+    tier: 1
+    reason: "Healthcare support transformation"
+
+  - code: "11-3021.00"
+    title: "Computer and Information Systems Managers"
+    tier: 2
+    reason: "Tech management evolution"
+
+  - code: "15-1211.00"
+    title: "Computer Systems Analysts"
+    tier: 2
+    reason: "Tech occupation comparison"
+
+  - code: "13-2011.00"
+    title: "Accountants and Auditors"
+    tier: 2
+    reason: "Finance sector AI impact"
+
+  - code: "25-2021.00"
+    title: "Elementary School Teachers"
+    tier: 2
+    reason: "Education sector change"
+
+  - code: "43-6014.00"
+    title: "Secretaries and Administrative Assistants"
+    tier: 2
+    reason: "Automation displacement case"
+
+  - code: "49-9071.00"
+    title: "Maintenance and Repair Workers"
+    tier: 2
+    reason: "Skilled trades stability comparison"
+
+  - code: "37-2011.00"
+    title: "Janitors and Cleaners"
+    tier: 2
+    reason: "Low-skill occupation stability"
+
+  - code: "15-1299.00"
+    title: "Computer Occupations, All Other"
+    tier: 2
+    reason: "Catch-all tech category"
+
+# Unclassified — always EXCLUDED
+excluded:
+  - code: "99-9999.00"
+    title: "Unclassified Occupations"
+    reason: "5.5% of records, no O*NET description"

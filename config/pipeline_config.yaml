@@ -1,0 +1,174 @@
+# Pipeline V2 Configuration
+# PhD Dissertation: A Hybrid Clustering Framework for Real-Time Labor Market Analysis
+# Author: Dariel Bobadilla | Freelancer: Muhammad Shozab Imdad
+# Last Updated: 2026-02-25
+
+# =============================================================================
+# MODELS
+# =============================================================================
+models:
+  primary:
+    name: "BAAI/bge-large-en-v1.5"
+    dim: 1024
+    max_tokens: 512
+    normalize: true
+    batch_size: 64             # For single A100; reduce to 32 for V100
+    notes: "Primary model — dissertation lines 1893–1895"
+
+  validation:
+    name: "intfloat/e5-large-v2"
+    dim: 1024
+    max_tokens: 512
+    normalize: true
+    prefix: "query: "          # E5 requires instruction prefix for queries
+    batch_size: 64
+
+  onet_reference:
+    name: "BAAI/bge-large-en-v1.5"
+    dim: 1024
+    notes: "Same model as primary — ensures embedding space is comparable"
+
+# =============================================================================
+# DATA PATHS (HPC — update <HPC_HOME> to actual path)
+# =============================================================================
+paths:
+  hpc_home: "<HPC_HOME>"      # e.g., /home/dbobadil
+
+  # Raw inputs
+  raw_enriched: "<HPC_HOME>/data/job_analytics/enriched"        # 957 parquet files
+  raw_skills_chunked: "<HPC_HOME>/data/job_analytics/skills_chunked"
+
+  # O*NET reference data (download from onetonline.org)
+  onet_occupation_data: "<HPC_HOME>/data/onet_v29.1/Occupation Data.txt"
+  onet_task_statements: "<HPC_HOME>/data/onet_v29.1/Task Statements.txt"
+  onet_knowledge: "<HPC_HOME>/data/onet_v29.1/Knowledge.txt"
+
+  # ESCO crosswalk (ask client for path)
+  esco_crosswalk: "<HPC_HOME>/data/esco_onet_crosswalk.csv"
+
+  # Lightcast skills taxonomy (ask client for path)
+  lightcast_skills: "<HPC_HOME>/data/lightcast_skills.csv"
+
+  # Pipeline v2 outputs
+  output_base: "<HPC_HOME>/data/pipeline_v2"
+  cleaned: "<HPC_HOME>/data/pipeline_v2/cleaned"
+  embeddings_primary: "<HPC_HOME>/data/pipeline_v2/embeddings_bge_large"
+  embeddings_validation: "<HPC_HOME>/data/pipeline_v2/embeddings_e5_large"
+  onet_embeddings: "<HPC_HOME>/data/pipeline_v2/onet_reference_embeddings.npz"
+  gap_scores: "<HPC_HOME>/data/pipeline_v2/gap_scores"
+  divergence_results: "<HPC_HOME>/data/pipeline_v2/divergence_results"
+  skills_clean: "<HPC_HOME>/data/pipeline_v2/skills_clean"
+  clusters: "<HPC_HOME>/data/pipeline_v2/clusters"
+  analysis: "<HPC_HOME>/data/pipeline_v2/analysis"
+
+  # Local paths (for development/testing)
+  local_data: "D:/Michael_smith_upwork/data"
+  local_samples: "D:/Michael_smith_upwork/data/raw_samples"
+  local_sample_1m: "D:/Michael_smith_upwork/data/samples/jobs_sample_1M.parquet"
+
+# =============================================================================
+# COLUMN NAMES (from DATA_DICTIONARY.yaml)
+# =============================================================================
+columns:
+  job_hash: "JOB_HASH"
+  job_description_raw: "JOB_DESCRIPTION"
+  job_description_clean: "JOB_DESCRIPTION_CLEAN"
+  onet_code: "ONET_OCCUPATION_CODE"
+  year: "YEAR"
+  created: "CREATED"
+  title: "TITLE"
+  company_name: "COMPANY_NAME"
+  city: "CITY"
+  state: "STATE"
+  country: "COUNTRY"
+  remote_status: "REMOTE_STATUS"
+  naics_code: "NAICS_CODE"
+
+# =============================================================================
+# FILTERING
+# =============================================================================
+filtering:
+  min_year: 2014
+  max_year: 2025
+  countries: ["USA"]                  # Focus on US for primary analysis
+  exclude_onet: ["99-9999.00"]        # Unclassified occupations
+  min_jobs_per_year_per_occ: 50       # Minimum sample for centroid computation
+  min_years_per_occ: 3                # Minimum years of coverage
+
+  # Language filtering (in clean_job_descriptions.py)
+  language: "en"
+  language_model: "lid.176.bin"       # fasttext language detection
+
+# =============================================================================
+# CLEANING (Phase 1)
+# =============================================================================
+cleaning:
+  max_length: 0                       # 0 = no truncation (model handles at 512 tokens)
+  min_length_chars: 100               # Discard very short descriptions
+  remove_boilerplate: true
+  extract_sections: true              # Extract job-core sections
+  remove_company_intro: true          # Kohlschutter approach
+  standard_mode: false                # False = keep all diagnostic columns
+
+# =============================================================================
+# EMBEDDING (Phase 3)
+# =============================================================================
+embedding:
+  batch_size: 64
+  num_workers: 4                      # Parallel file workers on HPC
+  normalize: true                     # L2-normalize all embeddings
+  dtype: "float32"
+  checkpoint_every: 10                # Save checkpoint every N files
+
+# =============================================================================
+# GAP SCORE (Phase 4)
+# =============================================================================
+gap_score:
+  formula: "1 - cosine_similarity(V_market, V_onet)"
+  # V_market = mean embedding of all jobs for onet_code in given year
+  # V_onet   = embedding of O*NET occupation description text
+  output_per: ["occupation", "occupation_year"]
+
+# =============================================================================
+# DIVERGENCE (Phase 5)
+# =============================================================================
+divergence:
+  min_year: 2014
+  temporal_formula: "sum of cosine_distance(centroid[t], centroid[t+1])"
+  skill_formula: "sum of JS_divergence(skill_dist[t], skill_dist[t+1])"
+  combined_formula: "(embedding_divergence + skill_divergence) / 2"
+
+  # Bai-Perron structural break detection
+  structural_breaks:
+    min_break_size: 3                 # Minimum years between breaks
+    max_breaks: 5                     # Maximum breaks to detect
+
+# =============================================================================
+# CLUSTERING (Phase 7)
+# =============================================================================
+clustering:
+  algorithms:
+    hdbscan:
+      min_cluster_size: 100
+      min_samples: 10
+      metric: "euclidean"
+      cluster_selection_method: "eom"
+
+    kmeans:
+      k: 500
+      n_init: 10
+      random_state: 42
+      algorithm: "mini_batch"         # For large scale (95M+)
+
+# =============================================================================
+# ROBUSTNESS TESTING (Phase 8)
+# =============================================================================
+robustness:
+  models_to_compare:
+    - "bge-large-en-v1.5"
+    - "e5-large-v2"
+  metrics:
+    - "spearman_rank_correlation"
+    - "kendall_tau"
+    - "top_k_agreement"
+  top_k: [3, 5, 10]
